@@ -151,3 +151,12 @@ def test_sobrevive_a_un_reinicio(url_bd: str, monkeypatch: pytest.MonkeyPatch) -
     with TestClient(crear()) as cliente:
         lista = pedir(cliente, "GET", "/api/alertas/QL-77").json()
         assert (lista["id"], lista["situacion"]) == (primera, "esperando_decision")
+
+
+def test_la_firma_es_la_que_envia_quipu() -> None:
+    """El mismo ejemplo está en las pruebas de quipu-ledger: si un lado cambia, el otro lo nota."""
+    cuerpo = '{"id":"QL-1","ñ":1}'.encode()
+    esperada = "dd6e282cdd17cfa9efd58281cf52e5634af2696544093eb5729eb0ec1491de05"
+    assert (
+        firmar(SECRETO, 1767225600, "POST", "/api/alertas", cuerpo) == f"t=1767225600,v1={esperada}"
+    )

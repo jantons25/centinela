@@ -99,4 +99,6 @@ Traces use OpenTelemetry, so Langfuse, Grafana or Jaeger receive them through tw
 - [Why not a vector database by default](docs/adr/003-busqueda.md)
 - [How another system sends alerts, signed](docs/adr/004-alertas-firmadas.md)
 
+**quipu-ledger**, a double-entry ledger in .NET 10, uses it: unusual transfers become cases here, and the verdict goes back to its console.
+
 Code and interface are in Spanish because the analysts who would use it work in Spanish.
