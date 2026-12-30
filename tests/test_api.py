@@ -35,3 +35,25 @@ def test_la_api_nunca_muestra_la_respuesta() -> None:
             texto = CLIENTE.get(f"/casos/{caso['id']}{sufijo}").text
             assert "es_fraude" not in texto or sufijo == "/reglas"
             assert not [e for e in ESCENARIOS if e in texto]
+
+
+def test_investigar_y_decidir() -> None:
+    r = CLIENTE.post("/investigaciones", json={"caso_id": "CASO-0001"})
+    assert r.status_code == 202
+    ruta = f"/investigaciones/{r.json()['id']}"
+    i = CLIENTE.get(ruta).json()
+    assert i["situacion"] == "esperando_decision"
+    assert i["modelo"] == "simulado"
+    si = {"decision": "fraude", "persona": "Rosa"}
+    assert CLIENTE.post(f"{ruta}/decision", json=si).json()["situacion"] == "cerrada"
+    otra = CLIENTE.post(f"{ruta}/decision", json=si | {"persona": "Luis"})
+    assert otra.status_code == 409
+
+
+def test_investigar_mal() -> None:
+    nadie = "/investigaciones/00000000-0000-0000-0000-000000000000"
+    assert CLIENTE.post("/investigaciones", json={"caso_id": "X"}).status_code == 404
+    assert CLIENTE.get(nadie).status_code == 404
+    si = {"decision": "fraude", "persona": "Rosa"}
+    assert CLIENTE.post(f"{nadie}/decision", json=si).status_code == 404
+    assert CLIENTE.post(f"{nadie}/decision", json=si | {"persona": ""}).status_code == 422

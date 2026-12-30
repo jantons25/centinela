@@ -1,0 +1,60 @@
+"""Arma la aplicación a partir de variables de entorno. Es el único lugar que las lee."""
+
+import logging
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from threading import Thread
+
+from fastapi import FastAPI
+
+from centinela.agente.grafo import construir
+from centinela.agente.modelo import Modelo, ModeloClaude
+from centinela.agente.politicas import BuscadorEnMemoria
+from centinela.agente.postgres import RegistroPostgres, abrir, preparar
+from centinela.agente.servicio import Servicio
+from centinela.agente.simulado import NOMBRE, ModeloSimulado
+from centinela.api import crear_app
+from centinela.generador import generar
+
+log = logging.getLogger("centinela")
+
+
+def elegir_modelo(nombre: str) -> Modelo:
+    return ModeloSimulado() if nombre == NOMBRE else ModeloClaude(nombre)
+
+
+def crear() -> FastAPI:
+    """Para uvicorn --factory. Sin CENTINELA_BD todo queda en memoria."""
+    url = os.environ.get("CENTINELA_BD")
+    modelo = elegir_modelo(os.environ.get("CENTINELA_MODELO", NOMBRE))
+    conjunto = generar()
+    if url is None:
+        if modelo.nombre != NOMBRE:
+            raise RuntimeError("Un modelo de pago necesita CENTINELA_BD para no perder lo gastado")
+        return crear_app(conjunto)
+
+    contexto = abrir(url)
+    fondo = contexto.__enter__()
+    servicio = Servicio(
+        construir(conjunto, modelo, BuscadorEnMemoria(), preparar(fondo)),
+        RegistroPostgres(fondo),
+        modelo.nombre,
+    )
+
+    def retomar() -> None:
+        try:
+            if n := servicio.retomar_pendientes():
+                log.warning("Se retomaron %d investigaciones cortadas", n)
+        except Exception:
+            log.exception("No se pudieron retomar las investigaciones cortadas")
+
+    @asynccontextmanager
+    async def vida(_: FastAPI) -> AsyncIterator[None]:
+        Thread(target=retomar, daemon=True).start()
+        yield
+        contexto.__exit__(None, None, None)
+
+    app = crear_app(conjunto, servicio)
+    app.router.lifespan_context = vida
+    return app

@@ -2,9 +2,22 @@
 
 from datetime import datetime
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
+from langgraph.checkpoint.memory import InMemorySaver
 
+from centinela.agente.grafo import construir
+from centinela.agente.politicas import BuscadorEnMemoria
+from centinela.agente.servicio import (
+    AunInvestigando,
+    DecisionHumana,
+    Investigacion,
+    RegistroEnMemoria,
+    Servicio,
+    YaDecidida,
+)
+from centinela.agente.simulado import ModeloSimulado
 from centinela.analisis import Senales, calcular
 from centinela.dominio import Caso, Conjunto, Inmutable
 from centinela.generador import generar
@@ -25,8 +38,19 @@ class PaginaCasos(Inmutable):
     casos: list[ResumenCaso]
 
 
-def crear_app(conjunto: Conjunto | None = None) -> FastAPI:
+class PedidoInvestigacion(Inmutable):
+    caso_id: str
+
+
+def servicio_en_memoria(conjunto: Conjunto) -> Servicio:
+    modelo = ModeloSimulado()
+    grafo = construir(conjunto, modelo, BuscadorEnMemoria(), InMemorySaver())
+    return Servicio(grafo, RegistroEnMemoria(), modelo.nombre)
+
+
+def crear_app(conjunto: Conjunto | None = None, servicio: Servicio | None = None) -> FastAPI:
     datos = conjunto or generar()
+    agente = servicio or servicio_en_memoria(datos)
     app = FastAPI(title="Centinela", version="0.1.0")
 
     def buscar(caso_id: str) -> Caso:
@@ -72,5 +96,30 @@ def crear_app(conjunto: Conjunto | None = None) -> FastAPI:
     @app.get("/casos/{caso_id}/reglas")
     def reglas(caso: CasoPedido) -> ResultadoReglas:
         return evaluar(caso)
+
+    @app.post("/investigaciones", status_code=202)
+    def investigar(pedido: PedidoInvestigacion, tareas: BackgroundTasks) -> Investigacion:
+        buscar(pedido.caso_id)
+        abierta = agente.abrir(pedido.caso_id)
+        tareas.add_task(agente.avanzar, abierta.id)
+        return abierta
+
+    @app.get("/investigaciones/{id_}")
+    def ver_investigacion(id_: UUID) -> Investigacion:
+        investigacion = agente.ver(id_)
+        if investigacion is None:
+            raise HTTPException(404, "La investigación no existe")
+        return investigacion
+
+    @app.post("/investigaciones/{id_}/decision")
+    def decidir(id_: UUID, decision: DecisionHumana) -> Investigacion:
+        try:
+            return agente.decidir(id_, decision)
+        except LookupError as e:
+            raise HTTPException(404, "La investigación no existe") from e
+        except AunInvestigando as e:
+            raise HTTPException(409, "El agente todavía está investigando") from e
+        except YaDecidida as e:
+            raise HTTPException(409, "Otra persona ya decidió este caso") from e
 
     return app
