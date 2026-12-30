@@ -11,7 +11,7 @@ from psycopg.rows import DictRow, dict_row
 from psycopg_pool import ConnectionPool
 
 from centinela.agente.politicas import Politica, cargar
-from centinela.agente.servicio import DecisionHumana, Ficha
+from centinela.agente.servicio import DecisionHumana, Ficha, Limites
 
 Fondo = ConnectionPool[Connection[DictRow]]
 
@@ -20,8 +20,11 @@ CREATE TABLE IF NOT EXISTS investigacion (
     id uuid PRIMARY KEY,
     caso_id text NOT NULL,
     modelo text NOT NULL,
-    abierta_el timestamptz NOT NULL
+    abierta_el timestamptz NOT NULL,
+    visitante text NOT NULL,
+    gasto_usd double precision NOT NULL
 );
+CREATE INDEX IF NOT EXISTS investigacion_abierta ON investigacion (abierta_el);
 CREATE TABLE IF NOT EXISTS decision (
     investigacion_id uuid PRIMARY KEY REFERENCES investigacion,
     decision text NOT NULL,
@@ -71,22 +74,41 @@ class RegistroPostgres:
     def __init__(self, fondo: Fondo) -> None:
         self._fondo = fondo
 
-    def abrir(self, ficha: Ficha) -> None:
-        with self._fondo.connection() as c:
+    def abrir(self, ficha: Ficha, visitante: str, reserva_usd: float, limites: Limites) -> None:
+        with self._fondo.connection() as c, c.transaction():
+            # De a uno: si no, dos pedidos a la vez verían el mismo saldo y pasarían los dos.
+            c.execute("SELECT pg_advisory_xact_lock(hashtext('limites'))")
+            hoy = c.execute(
+                """SELECT count(*) FILTER (WHERE visitante = %s) AS abiertas,
+                    coalesce(sum(gasto_usd), 0) AS usd
+                FROM investigacion
+                WHERE abierta_el >= date_trunc('day', %s::timestamptz, 'UTC')""",
+                [visitante, ficha.abierta_el],
+            ).fetchone()
+            assert hoy is not None  # noqa: S101 - un agregado siempre da una fila
+            limites.revisar(hoy["abiertas"], hoy["usd"], reserva_usd)
             c.execute(
-                "INSERT INTO investigacion (id, caso_id, modelo, abierta_el) VALUES (%s,%s,%s,%s)",
-                [ficha.id, ficha.caso_id, ficha.modelo, ficha.abierta_el],
+                """INSERT INTO investigacion
+                (id, caso_id, modelo, abierta_el, visitante, gasto_usd)
+                VALUES (%s, %s, %s, %s, %s, %s)""",
+                [ficha.id, ficha.caso_id, ficha.modelo, ficha.abierta_el, visitante, reserva_usd],
             )
+
+    def anotar_gasto(self, id_: UUID, usd: float) -> None:
+        with self._fondo.connection() as c:
+            c.execute("UPDATE investigacion SET gasto_usd = %s WHERE id = %s", [usd, id_])
 
     def leer(self, id_: UUID) -> Ficha | None:
         with self._fondo.connection() as c:
-            fila = c.execute("SELECT * FROM investigacion WHERE id = %s", [id_]).fetchone()
+            fila = c.execute(
+                "SELECT id, caso_id, modelo, abierta_el FROM investigacion WHERE id = %s", [id_]
+            ).fetchone()
         return Ficha.model_validate(fila) if fila else None
 
     def sin_decidir(self) -> list[Ficha]:
         with self._fondo.connection() as c:
             filas = c.execute(
-                """SELECT i.* FROM investigacion i
+                """SELECT i.id, i.caso_id, i.modelo, i.abierta_el FROM investigacion i
                 LEFT JOIN decision d ON d.investigacion_id = i.id
                 WHERE d.investigacion_id IS NULL ORDER BY i.abierta_el"""
             ).fetchall()

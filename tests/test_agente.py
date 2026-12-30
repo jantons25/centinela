@@ -12,6 +12,7 @@ from centinela.agente.politicas import BuscadorEnMemoria, cargar
 from centinela.agente.servicio import (
     AunInvestigando,
     DecisionHumana,
+    Limites,
     RegistroEnMemoria,
     Servicio,
     Situacion,
@@ -31,7 +32,7 @@ SI = DecisionHumana(decision=Decision.FRAUDE, persona="Rosa")
 
 def servicio(modelo: Modelo) -> Servicio:
     grafo = construir(CONJUNTO, modelo, BuscadorEnMemoria(), InMemorySaver())
-    return Servicio(grafo, RegistroEnMemoria(), modelo.nombre)
+    return Servicio(grafo, RegistroEnMemoria(), modelo.nombre, limites=Limites(por_visitante=1000))
 
 
 # --- Recorrido -----------------------------------------------------------------------------

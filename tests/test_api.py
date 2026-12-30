@@ -57,3 +57,12 @@ def test_investigar_mal() -> None:
     si = {"decision": "fraude", "persona": "Rosa"}
     assert CLIENTE.post(f"{nadie}/decision", json=si).status_code == 404
     assert CLIENTE.post(f"{nadie}/decision", json=si | {"persona": ""}).status_code == 422
+
+
+def test_limite_por_visitante() -> None:
+    cliente = TestClient(crear_app())
+    codigos = [
+        cliente.post("/investigaciones", json={"caso_id": "CASO-0001"}).status_code
+        for _ in range(21)
+    ]
+    assert codigos == [202] * 20 + [429]

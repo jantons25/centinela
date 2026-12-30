@@ -19,6 +19,7 @@ from centinela.agente import veredicto as v
 from centinela.agente.herramientas import Caja, definiciones
 from centinela.agente.modelo import ErrorDeModelo, Mensaje, Modelo, Uso
 from centinela.agente.politicas import Buscador
+from centinela.agente.trazas import trazador
 from centinela.dominio import Conjunto
 
 MAX_VUELTAS = 12
@@ -84,7 +85,18 @@ def construir(
         if total.costo_usd >= MAX_COSTO_USD:
             return sin_veredicto("El caso llegó a su tope de gasto")
         try:
-            r = modelo.responder(SISTEMA, herramientas, state["mensajes"])
+            with trazador.start_as_current_span("modelo") as tramo:
+                r = modelo.responder(SISTEMA, herramientas, state["mensajes"])
+                tramo.set_attributes(
+                    {
+                        "gen_ai.operation.name": "chat",
+                        "gen_ai.request.model": modelo.nombre,
+                        "gen_ai.usage.input_tokens": r.uso.entrada,
+                        "gen_ai.usage.output_tokens": r.uso.salida,
+                        "gen_ai.response.finish_reasons": [r.motivo],
+                        "centinela.costo_usd": r.uso.costo_usd,
+                    }
+                )
         except ErrorDeModelo as e:
             return sin_veredicto(str(e))
         consumo = {"consumos": [r.uso.model_dump()]}
@@ -126,7 +138,10 @@ def construir(
                 texto = " ".join(problemas) or "Propuesta recibida"
                 es_error = bool(problemas)
             else:
-                resultado = caja.usar(bloque["name"], bloque["input"])
+                with trazador.start_as_current_span("herramienta") as tramo:
+                    resultado = caja.usar(bloque["name"], bloque["input"])
+                    tramo.set_attribute("gen_ai.tool.name", str(bloque["name"]))
+                    tramo.set_attribute("centinela.error", resultado.es_error)
                 texto, es_error = resultado.texto, resultado.es_error
                 ids += resultado.ids
                 if not es_error:

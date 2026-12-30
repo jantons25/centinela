@@ -12,8 +12,9 @@ from centinela.agente.grafo import construir
 from centinela.agente.modelo import Modelo, ModeloClaude
 from centinela.agente.politicas import BuscadorEnMemoria
 from centinela.agente.postgres import RegistroPostgres, abrir, preparar
-from centinela.agente.servicio import Servicio
+from centinela.agente.servicio import RESERVA_USD, Limites, Servicio
 from centinela.agente.simulado import NOMBRE, ModeloSimulado
+from centinela.agente.trazas import activar
 from centinela.api import crear_app
 from centinela.generador import generar
 
@@ -28,6 +29,7 @@ def crear() -> FastAPI:
     """Para uvicorn --factory. Sin CENTINELA_BD todo queda en memoria."""
     url = os.environ.get("CENTINELA_BD")
     modelo = elegir_modelo(os.environ.get("CENTINELA_MODELO", NOMBRE))
+    activar()
     conjunto = generar()
     if url is None:
         if modelo.nombre != NOMBRE:
@@ -40,6 +42,11 @@ def crear() -> FastAPI:
         construir(conjunto, modelo, BuscadorEnMemoria(), preparar(fondo)),
         RegistroPostgres(fondo),
         modelo.nombre,
+        limites=Limites(
+            por_visitante=int(os.environ.get("CENTINELA_POR_VISITANTE", "20")),
+            usd_por_dia=float(os.environ.get("CENTINELA_USD_POR_DIA", "2")),
+        ),
+        reserva_usd=0.0 if modelo.nombre == NOMBRE else RESERVA_USD,
     )
 
     def retomar() -> None:

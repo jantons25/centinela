@@ -2,6 +2,7 @@
 
 import argparse
 import os
+from collections.abc import Sequence
 
 from centinela.agente.politicas import Buscador, BuscadorEnMemoria
 from centinela.agente.postgres import BuscadorPostgres, Modo, abrir, preparar
@@ -64,7 +65,7 @@ class IncrustadorLocal:
 
         self._modelo = TextEmbedding(MODELO_VECTORES)
 
-    def __call__(self, textos: object) -> list[list[float]]:
+    def __call__(self, textos: Sequence[str]) -> list[list[float]]:
         return [v.tolist() for v in self._modelo.embed(textos)]
 
 

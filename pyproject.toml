@@ -8,6 +8,7 @@ dependencies = [
     "fastapi>=0.115",
     "langgraph>=1.3.6",
     "langgraph-checkpoint-postgres>=3.3.1",
+    "opentelemetry-api>=1.46.2",
     "psycopg[binary,pool]>=3.3.11",
     "pydantic>=2.9",
     "uvicorn>=0.32",
@@ -15,12 +16,17 @@ dependencies = [
 
 [project.scripts]
 centinela-datos = "centinela.datos_cli:main"
+centinela-evaluar = "centinela.evaluacion:main"
 centinela-politicas = "centinela.politicas_cli:main"
 centinela-reglas = "centinela.reglas_cli:main"
 
 [project.optional-dependencies]
 vectores = [
     "fastembed>=0.10.0",
+]
+trazas = [
+    "opentelemetry-exporter-otlp-proto-http>=1.46.2",
+    "opentelemetry-sdk>=1.46.2",
 ]
 
 [dependency-groups]

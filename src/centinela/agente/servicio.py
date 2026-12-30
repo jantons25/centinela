@@ -14,6 +14,7 @@ from pydantic import Field
 
 from centinela.agente.grafo import Estado, inicio, uso_total
 from centinela.agente.modelo import Uso
+from centinela.agente.trazas import trazador
 from centinela.agente.veredicto import Decision, Veredicto
 from centinela.dominio import Inmutable
 
@@ -65,8 +66,31 @@ class AunInvestigando(Exception):
     pass
 
 
+class LimiteAlcanzado(Exception):
+    """El mensaje se muestra tal cual a quien usa la demo."""
+
+
+# Lo que se aparta al abrir un caso: su tope más una última llamada que pueda pasarse.
+RESERVA_USD = 0.75
+
+
+class Limites(Inmutable):
+    por_visitante: int = 20
+    usd_por_dia: float = 2.0
+
+    def revisar(self, abiertas_hoy: int, usd_hoy: float, reserva: float) -> None:
+        if abiertas_hoy >= self.por_visitante:
+            raise LimiteAlcanzado("Llegaste al máximo de investigaciones por hoy")
+        if reserva and usd_hoy + reserva > self.usd_por_dia:
+            raise LimiteAlcanzado("Se agotó el presupuesto de hoy; vuelve mañana")
+
+
 class Registro(Protocol):
-    def abrir(self, ficha: Ficha) -> None: ...
+    def abrir(self, ficha: Ficha, visitante: str, reserva_usd: float, limites: Limites) -> None:
+        """Revisa los límites y aparta el gasto en un solo paso."""
+        ...
+
+    def anotar_gasto(self, id_: UUID, usd: float) -> None: ...
     def leer(self, id_: UUID) -> Ficha | None: ...
     def sin_decidir(self) -> list[Ficha]: ...
     def decidir(self, id_: UUID, decision: DecisionHumana) -> DecisionHumana:
@@ -80,10 +104,23 @@ class RegistroEnMemoria:
     def __init__(self) -> None:
         self._fichas: dict[UUID, Ficha] = {}
         self._decisiones: dict[UUID, DecisionHumana] = {}
+        self._gastos: dict[UUID, float] = {}
+        self._visitantes: dict[UUID, str] = {}
         self._cerrojo = Lock()
 
-    def abrir(self, ficha: Ficha) -> None:
-        self._fichas[ficha.id] = ficha
+    def abrir(self, ficha: Ficha, visitante: str, reserva_usd: float, limites: Limites) -> None:
+        with self._cerrojo:
+            hoy = [
+                i for i, f in self._fichas.items() if f.abierta_el.date() == ficha.abierta_el.date()
+            ]
+            abiertas = sum(self._visitantes[i] == visitante for i in hoy)
+            limites.revisar(abiertas, sum(self._gastos[i] for i in hoy), reserva_usd)
+            self._fichas[ficha.id] = ficha
+            self._gastos[ficha.id] = reserva_usd
+            self._visitantes[ficha.id] = visitante
+
+    def anotar_gasto(self, id_: UUID, usd: float) -> None:
+        self._gastos[id_] = usd
 
     def leer(self, id_: UUID) -> Ficha | None:
         return self._fichas.get(id_)
@@ -108,20 +145,25 @@ class Servicio:
         grafo: Grafo,
         registro: Registro,
         modelo: str,
+        *,
+        limites: Limites | None = None,
+        reserva_usd: float = 0.0,
         reloj: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._grafo = grafo
         self._registro = registro
         self._modelo = modelo
+        self._limites = limites or Limites()
+        self._reserva_usd = reserva_usd
         self._reloj = reloj
 
     @staticmethod
     def _hilo(id_: UUID) -> RunnableConfig:
         return {"configurable": {"thread_id": str(id_)}, "recursion_limit": 60}
 
-    def abrir(self, caso_id: str) -> Investigacion:
+    def abrir(self, caso_id: str, visitante: str = "local") -> Investigacion:
         ficha = Ficha(id=uuid4(), caso_id=caso_id, modelo=self._modelo, abierta_el=self._reloj())
-        self._registro.abrir(ficha)
+        self._registro.abrir(ficha, visitante, self._reserva_usd, self._limites)
         return self._armar(ficha)
 
     def avanzar(self, id_: UUID) -> Investigacion:
@@ -130,11 +172,15 @@ class Servicio:
         if ficha is None:
             raise LookupError(id_)
         foto = self._grafo.get_state(self._hilo(id_))
-        if not foto.values:
-            self._grafo.invoke(inicio(ficha.caso_id), self._hilo(id_))
-        elif foto.next and not foto.interrupts:
-            self._grafo.invoke(None, self._hilo(id_))
-        return self._armar(ficha)
+        if foto.interrupts or (foto.values and not foto.next):
+            return self._armar(ficha)
+        with trazador.start_as_current_span("investigacion") as tramo:
+            tramo.set_attribute("centinela.caso", ficha.caso_id)
+            tramo.set_attribute("langfuse.session.id", str(id_))
+            self._grafo.invoke(None if foto.values else inicio(ficha.caso_id), self._hilo(id_))
+        investigacion = self._armar(ficha)
+        self._registro.anotar_gasto(id_, investigacion.uso.costo_usd)
+        return investigacion
 
     def investigar(self, caso_id: str) -> Investigacion:
         return self.avanzar(self.abrir(caso_id).id)

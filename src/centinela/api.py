@@ -1,10 +1,12 @@
 """API HTTP. No expone etiquetas ni escenarios: quien investiga no puede ver la respuesta."""
 
-from datetime import datetime
+import os
+from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request
 from langgraph.checkpoint.memory import InMemorySaver
 
 from centinela.agente.grafo import construir
@@ -13,6 +15,7 @@ from centinela.agente.servicio import (
     AunInvestigando,
     DecisionHumana,
     Investigacion,
+    LimiteAlcanzado,
     RegistroEnMemoria,
     Servicio,
     YaDecidida,
@@ -22,6 +25,8 @@ from centinela.analisis import Senales, calcular
 from centinela.dominio import Caso, Conjunto, Inmutable
 from centinela.generador import generar
 from centinela.reglas import ResultadoReglas, evaluar
+
+SAL = os.environ.get("CENTINELA_SAL", "")
 
 
 class ResumenCaso(Inmutable):
@@ -40,6 +45,12 @@ class PaginaCasos(Inmutable):
 
 class PedidoInvestigacion(Inmutable):
     caso_id: str
+
+
+def _visitante(request: Request) -> str:
+    """Un resumen que cambia cada día. Sirve para contar, no para reconocer a nadie después."""
+    ip = request.client.host if request.client else ""
+    return sha256(f"{SAL}{datetime.now(UTC).date()}{ip}".encode()).hexdigest()[:16]
 
 
 def servicio_en_memoria(conjunto: Conjunto) -> Servicio:
@@ -98,9 +109,14 @@ def crear_app(conjunto: Conjunto | None = None, servicio: Servicio | None = None
         return evaluar(caso)
 
     @app.post("/investigaciones", status_code=202)
-    def investigar(pedido: PedidoInvestigacion, tareas: BackgroundTasks) -> Investigacion:
+    def investigar(
+        pedido: PedidoInvestigacion, tareas: BackgroundTasks, request: Request
+    ) -> Investigacion:
         buscar(pedido.caso_id)
-        abierta = agente.abrir(pedido.caso_id)
+        try:
+            abierta = agente.abrir(pedido.caso_id, _visitante(request))
+        except LimiteAlcanzado as e:
+            raise HTTPException(429, str(e)) from e
         tareas.add_task(agente.avanzar, abierta.id)
         return abierta
 
