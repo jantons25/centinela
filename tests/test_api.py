@@ -17,7 +17,7 @@ def test_lista_paginada() -> None:
     assert [c["id"] for c in pagina["casos"]] == ["CASO-0119", "CASO-0120"]
 
 
-@pytest.mark.parametrize("limite", [0, 101, "x"])
+@pytest.mark.parametrize("limite", [0, 201, "x"])
 def test_limite_invalido(limite: object) -> None:
     assert CLIENTE.get("/casos", params={"limite": str(limite)}).status_code == 422
 

@@ -2,11 +2,13 @@
 
 import logging
 import os
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from pathlib import Path
 from threading import Thread
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from centinela.agente.grafo import construir
 from centinela.agente.modelo import Modelo, ModeloClaude
@@ -26,7 +28,21 @@ def elegir_modelo(nombre: str) -> Modelo:
 
 
 def crear() -> FastAPI:
-    """Para uvicorn --factory. Sin CENTINELA_BD todo queda en memoria."""
+    """Para uvicorn --factory. La API en /api y, si está compilada, la interfaz en /."""
+    api, vida = _crear_api()
+    raiz = FastAPI(lifespan=vida, openapi_url=None)
+    raiz.mount("/api", api)
+    web = Path(os.environ.get("CENTINELA_WEB", "web/dist"))
+    if web.is_dir():
+        raiz.mount("/", StaticFiles(directory=web, html=True))
+    return raiz
+
+
+Vida = Callable[[FastAPI], AbstractAsyncContextManager[None]]
+
+
+def _crear_api() -> tuple[FastAPI, Vida | None]:
+    """Sin CENTINELA_BD todo queda en memoria."""
     url = os.environ.get("CENTINELA_BD")
     modelo = elegir_modelo(os.environ.get("CENTINELA_MODELO", NOMBRE))
     activar()
@@ -34,7 +50,7 @@ def crear() -> FastAPI:
     if url is None:
         if modelo.nombre != NOMBRE:
             raise RuntimeError("Un modelo de pago necesita CENTINELA_BD para no perder lo gastado")
-        return crear_app(conjunto)
+        return crear_app(conjunto), None
 
     contexto = abrir(url)
     fondo = contexto.__enter__()
@@ -62,6 +78,4 @@ def crear() -> FastAPI:
         yield
         contexto.__exit__(None, None, None)
 
-    app = crear_app(conjunto, servicio)
-    app.router.lifespan_context = vida
-    return app
+    return crear_app(conjunto, servicio), vida

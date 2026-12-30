@@ -1,0 +1,9 @@
+.git
+.venv
+.env
+**/node_modules
+**/dist
+.*cache
+.coverage*
+evaluaciones
+tests

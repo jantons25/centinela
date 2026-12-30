@@ -1,4 +1,6 @@
 import json
+import os
+from pathlib import Path
 from typing import Any
 
 import anthropic
@@ -69,6 +71,19 @@ def test_errores_del_servicio(estado: int, texto: str) -> None:
     with pytest.raises(ErrorDeModelo, match=texto) as e:
         modelo.responder("s", [], [{"role": "user", "content": "hola"}])
     assert "secreto" not in str(e.value)
+
+
+@pytest.mark.parametrize("con_carpeta", [True, False])
+def test_sin_credencial(con_carpeta: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    for nombre in [n for n in os.environ if n.startswith("ANTHROPIC_")]:
+        monkeypatch.delenv(nombre)
+    if con_carpeta:
+        monkeypatch.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path))
+    else:
+        for casa in ("HOME", "USERPROFILE", "APPDATA", "XDG_CONFIG_HOME"):
+            monkeypatch.setenv(casa, str(tmp_path))
+    with pytest.raises(ErrorDeModelo, match="Falta la credencial"):
+        ModeloClaude().responder("s", [], [{"role": "user", "content": "hola"}])
 
 
 def test_esquema_estricto() -> None:

@@ -117,6 +117,11 @@ class ModeloClaude:
         except anthropic.APIConnectionError as e:
             raise ErrorDeModelo("No hay conexión con el servicio") from e
         except anthropic.AnthropicError as e:
+            raise ErrorDeModelo("Falta la credencial de Anthropic o no se puede leer") from e
+        except TypeError as e:
+            # Sin credencial el SDK lanza un TypeError genérico antes de enviar nada.
+            if "authentication" not in str(e):
+                raise
             raise ErrorDeModelo("Falta la credencial de Anthropic") from e
         escrita = r.usage.cache_creation_input_tokens or 0
         leida = r.usage.cache_read_input_tokens or 0

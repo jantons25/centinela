@@ -78,7 +78,7 @@ def crear_app(conjunto: Conjunto | None = None, servicio: Servicio | None = None
 
     @app.get("/casos")
     def listar(
-        limite: Annotated[int, Query(ge=1, le=100)] = 20,
+        limite: Annotated[int, Query(ge=1, le=200)] = 20,
         desde: Annotated[int, Query(ge=0)] = 0,
     ) -> PaginaCasos:
         return PaginaCasos(
