@@ -2,14 +2,17 @@
 
 import subprocess
 import sys
+import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import UUID
 
 import pytest
+from langgraph.checkpoint.postgres import PostgresSaver
 
 from centinela.agente.grafo import construir
-from centinela.agente.modelo import Modelo
+from centinela.agente.modelo import Modelo, Respuesta
 from centinela.agente.politicas import BuscadorEnMemoria
 from centinela.agente.postgres import BuscadorPostgres, Fondo, RegistroPostgres, abrir, preparar
 from centinela.agente.servicio import DecisionHumana, Servicio, Situacion, YaDecidida
@@ -43,7 +46,7 @@ with abrir(sys.argv[1]) as fondo:
 def test_un_caso_en_espera_sobrevive_a_un_reinicio(url_bd: str) -> None:
     """Un proceso investiga y muere. Otro, sin nada en memoria, recibe la decisión."""
     hecho = subprocess.run(  # noqa: S603
-        [sys.executable, "-c", OTRO_PROCESO, url_bd], capture_output=True, text=True, timeout=60
+        [sys.executable, "-c", OTRO_PROCESO, url_bd], capture_output=True, text=True, timeout=180
     )
     assert hecho.returncode == 0, hecho.stderr
     id_ = UUID(hecho.stdout.strip())
@@ -73,6 +76,30 @@ def test_retoma_una_investigacion_cortada(fondo: Fondo) -> None:
     assert i.situacion == Situacion.ESPERANDO
     assert i.uso.llamadas == 2  # la primera llamada no se repite ni se paga dos veces
     assert nuevo.retomar_pendientes() == 0
+
+
+def test_lo_pagado_se_guarda_antes_de_seguir(fondo: Fondo, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Con la base lenta, un corte en la segunda llamada no puede perder la primera."""
+    guardar = PostgresSaver.put
+
+    def guardar_lento(*datos: Any, **mas: Any) -> Any:
+        time.sleep(0.5)
+        return guardar(*datos, **mas)
+
+    monkeypatch.setattr(PostgresSaver, "put", guardar_lento)
+    lector = servicio(fondo)
+    guardadas: list[int] = []
+
+    def segunda(_: list[dict[str, Any]]) -> Respuesta:
+        vista = lector.ver(id_)
+        assert vista is not None
+        guardadas.append(vista.uso.llamadas)
+        return veredicto(CASO.movimiento_alertado.id)
+
+    s = servicio(fondo, Guion(pide(("ver_alerta", {})), segunda))
+    id_ = s.abrir(CASO.id).id
+    s.avanzar(id_)
+    assert guardadas == [1]
 
 
 def test_solo_una_persona_decide(fondo: Fondo) -> None:

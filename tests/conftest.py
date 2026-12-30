@@ -33,4 +33,17 @@ def url_bd() -> Iterator[str]:
 def fondo(url_bd: str) -> Iterator[Fondo]:
     with abrir(url_bd) as f:
         preparar(f)
+        vaciar(f)
         yield f
+
+
+def vaciar(fondo: Fondo) -> None:
+    """Cada prueba empieza sin los casos que otra dejó pendientes."""
+    with fondo.connection() as c:
+        tablas = c.execute(
+            """SELECT string_agg(quote_ident(tablename), ', ') AS nombres FROM pg_tables
+            WHERE schemaname = 'public'
+            AND tablename NOT IN ('checkpoint_migrations', 'politica')"""
+        ).fetchone()
+        assert tablas is not None
+        c.execute(f"TRUNCATE {tablas['nombres']} CASCADE".encode())

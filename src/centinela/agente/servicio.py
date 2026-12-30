@@ -177,7 +177,11 @@ class Servicio:
         with trazador.start_as_current_span("investigacion") as tramo:
             tramo.set_attribute("centinela.caso", ficha.caso_id)
             tramo.set_attribute("langfuse.session.id", str(id_))
-            self._grafo.invoke(None if foto.values else inicio(ficha.caso_id), self._hilo(id_))
+            # «sync»: guarda cada paso antes de empezar el siguiente. Por defecto se guarda en
+            # segundo plano, y un corte en ese instante haría pagar dos veces la misma llamada.
+            self._grafo.invoke(
+                None if foto.values else inicio(ficha.caso_id), self._hilo(id_), durability="sync"
+            )
         investigacion = self._armar(ficha)
         self._registro.anotar_gasto(id_, investigacion.uso.costo_usd)
         return investigacion
@@ -213,7 +217,7 @@ class Servicio:
             raise YaDecidida(id_)
         if foto.interrupts:
             datos = decision.model_dump(mode="json")
-            self._grafo.invoke(Command(resume=datos), self._hilo(id_))
+            self._grafo.invoke(Command(resume=datos), self._hilo(id_), durability="sync")
         return self._armar(ficha)
 
     def _armar(self, ficha: Ficha) -> Investigacion:
