@@ -13,12 +13,13 @@ from fastapi.staticfiles import StaticFiles
 from centinela.agente.grafo import construir
 from centinela.agente.modelo import Modelo, ModeloClaude
 from centinela.agente.politicas import BuscadorEnMemoria
-from centinela.agente.postgres import RegistroPostgres, abrir, preparar
+from centinela.agente.postgres import BuzonPostgres, RegistroPostgres, abrir, preparar
 from centinela.agente.servicio import RESERVA_USD, Limites, Servicio
 from centinela.agente.simulado import NOMBRE, ModeloSimulado
 from centinela.agente.trazas import activar
 from centinela.api import crear_app
 from centinela.generador import generar
+from centinela.recepcion import TodosLosCasos
 
 log = logging.getLogger("centinela")
 
@@ -45,17 +46,23 @@ def _crear_api() -> tuple[FastAPI, Vida | None]:
     """Sin CENTINELA_BD todo queda en memoria."""
     url = os.environ.get("CENTINELA_BD")
     modelo = elegir_modelo(os.environ.get("CENTINELA_MODELO", NOMBRE))
+    secreto = os.environ.get("CENTINELA_SECRETO") or None
+    if secreto and len(secreto) < 32:
+        raise RuntimeError("CENTINELA_SECRETO debe tener al menos 32 caracteres")
     activar()
     conjunto = generar()
     if url is None:
         if modelo.nombre != NOMBRE:
             raise RuntimeError("Un modelo de pago necesita CENTINELA_BD para no perder lo gastado")
-        return crear_app(conjunto), None
+        return crear_app(conjunto, secreto=secreto), None
 
     contexto = abrir(url)
     fondo = contexto.__enter__()
+    guardado = preparar(fondo)
+    buzon = BuzonPostgres(fondo)
+    casos = TodosLosCasos(conjunto, buzon)
     servicio = Servicio(
-        construir(conjunto, modelo, BuscadorEnMemoria(), preparar(fondo)),
+        construir(casos, modelo, BuscadorEnMemoria(), guardado),
         RegistroPostgres(fondo),
         modelo.nombre,
         limites=Limites(
@@ -78,4 +85,4 @@ def _crear_api() -> tuple[FastAPI, Vida | None]:
         yield
         contexto.__exit__(None, None, None)
 
-    return crear_app(conjunto, servicio), vida
+    return crear_app(conjunto, servicio, buzon, secreto), vida

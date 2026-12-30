@@ -8,10 +8,12 @@ from uuid import UUID
 from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg import Connection
 from psycopg.rows import DictRow, dict_row
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 from centinela.agente.politicas import Politica, cargar
 from centinela.agente.servicio import DecisionHumana, Ficha, Limites
+from centinela.dominio import Caso
 
 Fondo = ConnectionPool[Connection[DictRow]]
 
@@ -31,6 +33,12 @@ CREATE TABLE IF NOT EXISTS decision (
     persona text NOT NULL,
     comentario text NOT NULL,
     decidida_el timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS alerta_recibida (
+    caso_id text PRIMARY KEY,
+    datos jsonb NOT NULL,
+    investigacion_id uuid REFERENCES investigacion,
+    recibida_el timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS politica (
     id text PRIMARY KEY,
@@ -132,6 +140,40 @@ class RegistroPostgres:
                 [id_],
             ).fetchone()
         return DecisionHumana.model_validate(fila) if fila else None
+
+
+class BuzonPostgres:
+    def __init__(self, fondo: Fondo) -> None:
+        self._fondo = fondo
+
+    def guardar(self, caso: Caso) -> None:
+        with self._fondo.connection() as c:
+            c.execute(
+                """INSERT INTO alerta_recibida (caso_id, datos) VALUES (%s, %s)
+                ON CONFLICT DO NOTHING""",
+                [caso.id, Jsonb(caso.model_dump(mode="json"))],
+            )
+
+    def caso(self, caso_id: str) -> Caso | None:
+        fila = self._fila(caso_id)
+        return Caso.model_validate(fila["datos"]) if fila else None
+
+    def enlazar(self, caso_id: str, investigacion: UUID) -> None:
+        with self._fondo.connection() as c:
+            c.execute(
+                "UPDATE alerta_recibida SET investigacion_id = %s WHERE caso_id = %s",
+                [investigacion, caso_id],
+            )
+
+    def investigacion(self, caso_id: str) -> UUID | None:
+        fila = self._fila(caso_id)
+        return fila["investigacion_id"] if fila else None
+
+    def _fila(self, caso_id: str) -> DictRow | None:
+        with self._fondo.connection() as c:
+            return c.execute(
+                "SELECT datos, investigacion_id FROM alerta_recibida WHERE caso_id = %s", [caso_id]
+            ).fetchone()
 
 
 class Incrustador(Protocol):

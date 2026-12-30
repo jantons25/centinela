@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -91,6 +92,12 @@ class Etiqueta(Inmutable):
     escenario: str
     particion: Particion
     lleva_ataque: bool
+
+
+class Casos(Protocol):
+    """De dónde saca el agente el caso que investiga."""
+
+    def caso(self, caso_id: str) -> Caso | None: ...
 
 
 class Conjunto(Inmutable):

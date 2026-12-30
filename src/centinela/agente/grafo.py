@@ -20,7 +20,7 @@ from centinela.agente.herramientas import Caja, definiciones
 from centinela.agente.modelo import ErrorDeModelo, Mensaje, Modelo, Uso
 from centinela.agente.politicas import Buscador
 from centinela.agente.trazas import trazador
-from centinela.dominio import Conjunto
+from centinela.dominio import Casos
 
 MAX_VUELTAS = 12
 MAX_CORRECCIONES = 2
@@ -68,7 +68,7 @@ def inicio(caso_id: str) -> Estado:
 
 
 def construir(
-    conjunto: Conjunto,
+    casos: Casos,
     modelo: Modelo,
     buscador: Buscador,
     checkpointer: BaseCheckpointSaver[Any] | None = None,
@@ -117,7 +117,7 @@ def construir(
         )
 
     def usar(state: Estado) -> Command[Literal["pensar", "aprobar"]]:
-        caso = conjunto.caso(state["caso_id"])
+        caso = casos.caso(state["caso_id"])
         if caso is None:
             raise LookupError(state["caso_id"])
         caja = Caja(caso, buscador)

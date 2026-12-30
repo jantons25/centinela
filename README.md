@@ -97,5 +97,6 @@ Traces use OpenTelemetry, so Langfuse, Grafana or Jaeger receive them through tw
 - [Why the agent stops and a person decides](docs/adr/001-la-persona-decide.md)
 - [Why LangGraph with the Anthropic SDK inside](docs/adr/002-langgraph-y-sdk.md)
 - [Why not a vector database by default](docs/adr/003-busqueda.md)
+- [How another system sends alerts, signed](docs/adr/004-alertas-firmadas.md)
 
 Code and interface are in Spanish because the analysts who would use it work in Spanish.

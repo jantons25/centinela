@@ -22,8 +22,9 @@ from centinela.agente.servicio import (
 )
 from centinela.agente.simulado import ModeloSimulado
 from centinela.analisis import Senales, calcular
-from centinela.dominio import Caso, Conjunto, Inmutable
+from centinela.dominio import Caso, Casos, Conjunto, Inmutable
 from centinela.generador import generar
+from centinela.recepcion import Buzon, BuzonEnMemoria, TodosLosCasos, crear_rutas
 from centinela.reglas import ResultadoReglas, evaluar
 
 SAL = os.environ.get("CENTINELA_SAL", "")
@@ -53,16 +54,26 @@ def _visitante(request: Request) -> str:
     return sha256(f"{SAL}{datetime.now(UTC).date()}{ip}".encode()).hexdigest()[:16]
 
 
-def servicio_en_memoria(conjunto: Conjunto) -> Servicio:
+def servicio_en_memoria(casos: Casos) -> Servicio:
     modelo = ModeloSimulado()
-    grafo = construir(conjunto, modelo, BuscadorEnMemoria(), InMemorySaver())
+    grafo = construir(casos, modelo, BuscadorEnMemoria(), InMemorySaver())
     return Servicio(grafo, RegistroEnMemoria(), modelo.nombre)
 
 
-def crear_app(conjunto: Conjunto | None = None, servicio: Servicio | None = None) -> FastAPI:
+def crear_app(
+    conjunto: Conjunto | None = None,
+    servicio: Servicio | None = None,
+    buzon: Buzon | None = None,
+    secreto: str | None = None,
+) -> FastAPI:
+    """Sin secreto no hay rutas para recibir alertas de otros sistemas."""
     datos = conjunto or generar()
-    agente = servicio or servicio_en_memoria(datos)
+    recibidas = buzon or BuzonEnMemoria()
+    agente = servicio or servicio_en_memoria(TodosLosCasos(datos, recibidas))
     app = FastAPI(title="Centinela", version="0.1.0")
+
+    if secreto:
+        app.include_router(crear_rutas(agente, recibidas, secreto))
 
     def buscar(caso_id: str) -> Caso:
         caso = datos.caso(caso_id)
