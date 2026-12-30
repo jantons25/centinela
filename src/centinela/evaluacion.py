@@ -259,11 +259,11 @@ def main() -> None:
     version = huella(conjunto, esfuerzo)
     resumenes = []
     for nombre in pedido.modelo:
-        modelo: Modelo = (
-            ModeloSimulado() if nombre == NOMBRE else ModeloClaude(nombre, esfuerzo=esfuerzo)
-        )
         archivo = CARPETA / f"{nombre}-{esfuerzo}-{particion}-{version}.jsonl"
         try:
+            modelo: Modelo = (
+                ModeloSimulado() if nombre == NOMBRE else ModeloClaude(nombre, esfuerzo=esfuerzo)
+            )
             hechos = evaluar(conjunto, modelo, particion, archivo, tope_usd=pedido.tope_usd)
         except ErrorDeModelo as e:
             raise SystemExit(f"{nombre}: {e}. Lo avanzado quedó en {archivo}") from e

@@ -13,6 +13,7 @@ Mensaje = dict[str, Any]
 Herramienta = dict[str, Any]
 Esfuerzo = Literal["low", "medium", "high"]
 MILLON = 1_000_000
+SIN_CREDENCIAL = "Falta la credencial de Anthropic o no se puede leer"
 
 
 class Uso(Inmutable):
@@ -87,7 +88,10 @@ class ModeloClaude:
             raise ValueError(f"No tengo tarifa para {nombre}; sin ella no puedo cuidar el gasto")
         self._nombre = nombre
         self._esfuerzo = esfuerzo
-        self._cliente = cliente or anthropic.Anthropic(timeout=120)
+        try:
+            self._cliente = cliente or anthropic.Anthropic(timeout=120)
+        except anthropic.AnthropicError as e:
+            raise ErrorDeModelo(SIN_CREDENCIAL) from e
 
     @property
     def nombre(self) -> str:
@@ -117,12 +121,12 @@ class ModeloClaude:
         except anthropic.APIConnectionError as e:
             raise ErrorDeModelo("No hay conexión con el servicio") from e
         except anthropic.AnthropicError as e:
-            raise ErrorDeModelo("Falta la credencial de Anthropic o no se puede leer") from e
+            raise ErrorDeModelo(SIN_CREDENCIAL) from e
         except TypeError as e:
             # Sin credencial el SDK lanza un TypeError genérico antes de enviar nada.
             if "authentication" not in str(e):
                 raise
-            raise ErrorDeModelo("Falta la credencial de Anthropic") from e
+            raise ErrorDeModelo(SIN_CREDENCIAL) from e
         escrita = r.usage.cache_creation_input_tokens or 0
         leida = r.usage.cache_read_input_tokens or 0
         uso = Uso(
