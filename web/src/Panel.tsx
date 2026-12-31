@@ -19,8 +19,13 @@ export function Propuesta({ i, caso }: { i: Investigacion; caso: Caso }) {
       </h2>
       {v.intento_de_manipulacion && (
         <p className="aviso">
-          Un texto de la operación intenta dar órdenes al agente. El agente no lo obedece, pero léelo
-          con cuidado.
+          <svg aria-hidden="true" viewBox="0 0 20 20">
+            <path d="M10 3l8 14H2zM10 8v4M10 14.4v.2" />
+          </svg>
+          <span>
+            Un texto de la operación intenta dar órdenes al agente. El agente no lo obedece, pero
+            léelo con cuidado.
+          </span>
         </p>
       )}
       <p>{v.resumen}</p>
@@ -119,11 +124,11 @@ export function Decidir({
         />
       </label>
       <div className="botones">
-        <button type="button" className="b-fraude" disabled={!listo} onClick={() => enviar("fraude")}>
-          Marcar fraude
-        </button>
         <button type="button" className="b-legitimo" disabled={!listo} onClick={() => enviar("legitimo")}>
           Marcar legítimo
+        </button>
+        <button type="button" className="b-fraude" disabled={!listo} onClick={() => enviar("fraude")}>
+          Marcar fraude
         </button>
       </div>
     </form>

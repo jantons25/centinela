@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Caso, Investigacion } from "./api";
 import { App } from "./App";
+import { habitual } from "./Linea";
 
 const MOV = {
   id: "MOV-1",
@@ -94,7 +95,7 @@ test("al volver, recupera la investigación sin pagar otra", async () => {
 test("el texto del cliente se muestra, no se ejecuta", async () => {
   const { container } = render(<App />);
   expect(await screen.findByText(MOV.concepto)).toBeTruthy();
-  expect(container.querySelector("img")).toBeNull();
+  expect(container.querySelector("article img, [onerror]")).toBeNull();
 });
 
 test("explica el límite diario", async () => {
@@ -104,4 +105,18 @@ test("explica el límite diario", async () => {
   await u.click(await screen.findByRole("button", { name: "Investigar" }));
   expect((await screen.findByRole("alert")).textContent).toContain("vuelve mañana");
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Investigar" }).disabled).toBe(false);
+});
+
+test("lo habitual ignora la operación alertada", () => {
+  const pago = (n: number, monto_centimos: number) => ({
+    ...MOV, id: `P-${n}`, fecha: `2026-10-${10 + n}T12:00:00Z`, monto_centimos,
+  });
+  const pagos = [3000, 4000, 5000, 5000, 6000, 7000, 9000].map((m, n) => pago(n, m));
+  expect(habitual({ ...CASO, movimientos: [...pagos, { ...MOV, monto_centimos: 40000 }] })).toEqual({
+    desde: 4000, hasta: 7000, veces: 8,
+  });
+  // Una ráfaga del mismo día no cambia lo que es costumbre.
+  const rafaga = [1, 2, 3, 4, 5].map((h) => ({ ...MOV, id: `R-${h}`, fecha: `2026-11-05T0${h}:00:00Z`, monto_centimos: 39000 }));
+  expect(habitual({ ...CASO, movimientos: [...pagos, ...rafaga, MOV] })?.hasta).toBe(7000);
+  expect(habitual(CASO)).toBeNull();
 });

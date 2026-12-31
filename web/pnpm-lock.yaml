@@ -8,9 +8,9 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/schibsted-grotesk':
-        specifier: ^6.0.2
-        version: 6.0.2
+      '@fontsource-variable/outfit':
+        specifier: ^6.0.1
+        version: 6.0.1
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -69,8 +69,8 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fontsource-variable/schibsted-grotesk@6.0.2':
-    resolution: {integrity: sha512-5KmO9us4Dx7dEb8pBHOodRlphFLa+ga3XvfWsK7JgPV7FzKcnSv3lshrwUg2Oa/p3mSuEo76ik1bVyijwjYuIg==}
+  '@fontsource-variable/outfit@6.0.1':
+    resolution: {integrity: sha512-uo9HQ8HgdLlCWJhcKh7O+YGFtN4NJ4WPCDXjJxuNdTd1WkaTcABAagokdaMVbwEufoC57bvpfCz2qKvqgVTIZQ==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -813,7 +813,7 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@fontsource-variable/schibsted-grotesk@6.0.2': {}
+  '@fontsource-variable/outfit@6.0.1': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
