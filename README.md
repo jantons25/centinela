@@ -4,6 +4,10 @@ An AI agent that investigates suspicious-transaction alerts, shows its evidence 
 
 Built with Python 3.13, FastAPI, LangGraph, Claude, PostgreSQL, React and Docker.
 
+![A flagged payment next to the account's usual range, the agent's proposal and the form where a person decides](docs/img/caso.jpg)
+
+In the screenshot the agent runs in simulated mode, with no AI model behind it, and the page says so.
+
 > All people, accounts and transactions are made up by a fixed-seed generator. This project shows how to build and measure an agent safely. It does not claim to detect real fraud.
 
 ## How it works
@@ -100,6 +104,12 @@ Traces use OpenTelemetry, so Langfuse, Grafana or Jaeger receive them through tw
 - [Why not a vector database by default](docs/adr/003-busqueda.md)
 - [How another system sends alerts, signed](docs/adr/004-alertas-firmadas.md)
 
-**quipu-ledger**, a double-entry ledger in .NET 10, uses it: unusual transfers become cases here, and the verdict goes back to its console.
+## Works with quipu-ledger
+
+[quipu-ledger](https://github.com/jantons25/quipu-ledger), a double-entry ledger in .NET 10, uses it: unusual transfers become cases here, and the verdict goes back to its console.
 
 Code and interface are in Spanish because the analysts who would use it work in Spanish.
+
+## License
+
+[MIT](LICENSE)
