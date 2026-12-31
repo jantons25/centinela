@@ -31,6 +31,30 @@ export const HERRAMIENTA: Record<string, string> = {
   emitir_veredicto: "Entregó su propuesta",
 };
 
+/** Nombres de los datos que leen las herramientas del agente. Los que faltan se arman del nombre interno. */
+export const CAMPO: Record<string, string> = {
+  operacion: "Operación",
+  segmento: "Tipo",
+  contraparte: "Otra parte",
+  concepto_escrito_por_el_cliente: "Texto del cliente",
+  dispositivos_registrados: "Equipos registrados",
+  dispositivo: "Equipo",
+  dispositivo_reconocido: "Equipo reconocido",
+  veces_la_mediana: "Veces su pago normal",
+  mediana_salidas: "Su pago normal",
+  contraparte_conocida: "Destino conocido",
+  operaciones_previas_con_contraparte: "Pagos previos a ese destino",
+  antiguedad_dias: "Días con la cuenta",
+  ingresos_fallidos_24h: "Ingresos fallidos en 24 h",
+  cambio_de_clave_24h: "Cambio de clave en 24 h",
+  salidas_bajo_umbral_24h: "Pagos bajo el límite en 24 h",
+  origenes_distintos_24h: "Orígenes distintos en 24 h",
+  porcentaje_retirado_24h: "Porcentaje retirado en 24 h",
+  umbral_de_reporte: "Límite de reporte",
+  politicas: "Políticas",
+  titulo: "Título",
+};
+
 export const EVENTO: Record<string, string> = {
   ingreso_fallido: "Ingreso fallido",
   cambio_clave: "Cambio de clave",

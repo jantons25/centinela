@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, type Caso, type Investigacion, type Reglas, type ResumenCaso } from "./api";
+import { Caja, Ficha } from "./Caja";
 import { Etiqueta } from "./Etiqueta";
 import { Linea } from "./Linea";
 import { Decidir, Pasos, Propuesta } from "./Panel";
@@ -94,10 +95,20 @@ export function App() {
           <div className="bienvenida">
             <img src="/icono.svg" alt="" />
             <h1>Un agente investiga. Una persona decide.</h1>
-            <p>
-              Elige una alerta. El agente leerá los movimientos, las llamadas y las políticas del
-              banco, y te dirá qué cree que pasó y en qué se basa. La última palabra es tuya.
-            </p>
+            <ol>
+              <li>
+                <h2>Elige una alerta</h2>
+                <p>Cada una es un pago que se salió de lo habitual en su cuenta.</p>
+              </li>
+              <li>
+                <h2>El agente la investiga</h2>
+                <p>Lee los movimientos, los avisos y las políticas del banco, y propone qué cree que pasó.</p>
+              </li>
+              <li>
+                <h2>Tú decides</h2>
+                <p>Revisas las pruebas y marcas si es fraude o es legítimo. La última palabra es tuya.</p>
+              </li>
+            </ol>
           </div>
         )}
       </main>
@@ -166,10 +177,7 @@ function Detalle({ id, alCambiar }: { id: string; alCambiar: (i: Investigacion) 
           <h1>
             {alertado && soles(alertado.monto_centimos)} de {caso.cuenta.titular}
           </h1>
-          <p>
-            Cuenta de {caso.cuenta.segmento} en {caso.cuenta.ciudad}, abierta en{" "}
-            {new Date(caso.cuenta.abierta_el).getFullYear()}. {caso.alerta.motivo}.
-          </p>
+          <p>{caso.alerta.motivo}.</p>
         </div>
         {inv ? (
           <Etiqueta i={inv} />
@@ -180,51 +188,88 @@ function Detalle({ id, alCambiar }: { id: string; alCambiar: (i: Investigacion) 
         )}
       </header>
       {error && <p role="alert" className="error">{error}</p>}
+      <div className="columnas">
+        <Caja titulo="La operación">
+          {alertado && (
+            <Ficha
+              datos={[
+                ["Monto", soles(alertado.monto_centimos)],
+                ["Fecha", fechaHora(alertado.fecha)],
+                [alertado.sentido === "salida" ? "Para" : "De", alertado.contraparte],
+                ["Desde", alertado.ciudad],
+                ["Texto que escribió el cliente", <q key="q">{alertado.concepto}</q>, true],
+              ]}
+            />
+          )}
+        </Caja>
+        <Caja titulo="La cuenta">
+          <Ficha
+            datos={[
+              ["Titular", caso.cuenta.titular],
+              ["Tipo", REGLA(caso.cuenta.segmento)],
+              ["Ciudad", caso.cuenta.ciudad],
+              ["Abierta en", new Date(caso.cuenta.abierta_el).getFullYear()],
+            ]}
+          />
+        </Caja>
+      </div>
       <Linea caso={caso} citadas={citadas} />
       <div className="columnas">
         <div aria-live="polite">
-          {investigando && <p>El agente está leyendo el caso…</p>}
-          {inv && inv.situacion !== "investigando" && (
-            <>
-              <Propuesta i={inv} caso={caso} />
-              <Pasos pasos={inv.pasos} />
-              <p className="pie">
-                {inv.modelo === "simulado"
-                  ? "Esta demo usa un agente simulado, sin inteligencia artificial: sirve para probar el recorrido, no para medir aciertos."
-                  : `${inv.modelo}: ${inv.uso.llamadas} consultas, US$ ${inv.uso.costo_usd.toFixed(4)}.`}
-              </p>
-            </>
-          )}
-          {!inv && !investigando && (
-            <p className="vacio">Todavía nadie investigó esta alerta.</p>
-          )}
+          <Caja titulo="Lo que encontró el agente">
+            {investigando ? (
+              <p>El agente está leyendo el caso…</p>
+            ) : inv ? (
+              <>
+                <Propuesta i={inv} caso={caso} />
+                <Pasos pasos={inv.pasos} />
+                <p className="pie">
+                  {inv.modelo === "simulado"
+                    ? "Esta demo usa un agente simulado, sin inteligencia artificial: sirve para probar el recorrido, no para medir aciertos."
+                    : `${inv.modelo}: ${inv.uso.llamadas} consultas, US$ ${inv.uso.costo_usd.toFixed(4)}.`}
+                </p>
+              </>
+            ) : (
+              <p className="vacio">Todavía nadie investigó esta alerta. Pulsa «Investigar» para empezar.</p>
+            )}
+          </Caja>
         </div>
         <div>
           {inv?.situacion === "esperando_decision" && (
             <Decidir alDecidir={(d) => api.decidir(inv.id, d).then(setInv, falla)} />
           )}
           {inv?.decision && (
-            <div className="firmada">
-              <h2>
+            <Caja titulo="La decisión">
+              <p className={`veredicto ${inv.decision.decision}`}>
                 {inv.decision.persona} decidió: {DECISION[inv.decision.decision].toLowerCase()}
-              </h2>
-              {inv.decision.comentario && <p>{inv.decision.comentario}</p>}
-            </div>
+              </p>
+              {inv.decision.comentario && <Ficha datos={[["Motivo", inv.decision.comentario, true]]} />}
+            </Caja>
           )}
           {reglas && (
-            <div className="reglas">
-              <h2>Qué diría el sistema de reglas</h2>
-              <p>
-                {reglas.es_fraude ? "Fraude" : "Legítimo"}, con {reglas.puntaje} puntos.
+            <Caja titulo="Qué dirían las reglas fijas">
+              <p className={`veredicto ${reglas.es_fraude ? "fraude" : "legitimo"}`}>
+                {reglas.es_fraude ? "Fraude" : "Legítimo"} <small>{reglas.puntaje} puntos en total</small>
               </p>
-              <ul>
-                {reglas.activadas.map((r) => (
-                  <li key={r.nombre}>
-                    {REGLA(r.nombre)} <span>{r.puntos}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+              {reglas.activadas.length > 0 && (
+                <table className="puntos">
+                  <thead>
+                    <tr>
+                      <th scope="col">Señal</th>
+                      <th scope="col">Puntos</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {reglas.activadas.map((r) => (
+                      <tr key={r.nombre}>
+                        <td>{REGLA(r.nombre)}</td>
+                        <td>{r.puntos}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Caja>
           )}
         </div>
       </div>

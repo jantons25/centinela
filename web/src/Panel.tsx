@@ -1,22 +1,24 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Caso, Decision, Investigacion, Paso } from "./api";
+import { Caja } from "./Caja";
+import { Resultado } from "./Resultado";
 import { DECISION, HERRAMIENTA, fechaHora, nombreEvento, soles } from "./textos";
 
 export function Propuesta({ i, caso }: { i: Investigacion; caso: Caso }) {
   const v = i.veredicto;
   if (!v)
     return (
-      <div className="propuesta">
-        <h2>El agente no llegó a una propuesta</h2>
+      <>
+        <p className="veredicto">El agente no llegó a una propuesta</p>
         <p>{i.sin_veredicto_porque}. Revisa los movimientos y decide tú.</p>
-      </div>
+      </>
     );
   return (
-    <div className={`propuesta ${v.decision}`}>
-      <h2>
+    <>
+      <p className={`veredicto ${v.decision}`}>
         El agente propone: {DECISION[v.decision].toLowerCase()}
         <small>Confianza {v.confianza}</small>
-      </h2>
+      </p>
       {v.intento_de_manipulacion && (
         <p className="aviso">
           <svg aria-hidden="true" viewBox="0 0 20 20">
@@ -28,18 +30,37 @@ export function Propuesta({ i, caso }: { i: Investigacion; caso: Caso }) {
           </span>
         </p>
       )}
-      <p>{v.resumen}</p>
-      <ul className="evidencias">
-        {v.evidencias.map((e) => (
-          <li key={e.id}>
-            <strong>{describir(e.id, caso)}</strong>
-            <span>{e.porque}</span>
-          </li>
-        ))}
-      </ul>
+      <Parte titulo="Por qué">
+        <p>{v.resumen}</p>
+      </Parte>
+      <Parte titulo="Pruebas">
+        <ul className="evidencias">
+          {v.evidencias.map((e) => (
+            <li key={e.id}>
+              <strong>{describir(e.id, caso)}</strong>
+              <span>{e.porque}</span>
+            </li>
+          ))}
+        </ul>
+      </Parte>
       {v.politicas.length > 0 && (
-        <p>Política aplicada: {v.politicas.map((id) => tituloPolitica(id, i.pasos)).join("; ")}.</p>
+        <Parte titulo="Políticas del banco que aplicó">
+          <ul className="politicas">
+            {v.politicas.map((id) => (
+              <li key={id}>{tituloPolitica(id, i.pasos)}</li>
+            ))}
+          </ul>
+        </Parte>
       )}
+    </>
+  );
+}
+
+function Parte({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <div className="parte">
+      <h3>{titulo}</h3>
+      {children}
     </div>
   );
 }
@@ -75,21 +96,13 @@ export function Pasos({ pasos }: { pasos: Paso[] }) {
                 {HERRAMIENTA[p.herramienta] ?? `Pidió «${p.herramienta}», que no existe`}
                 {p.es_error && " (rechazado)"}
               </summary>
-              <pre tabIndex={0}>{bonito(p.resultado)}</pre>
+              <Resultado texto={p.resultado} />
             </details>
           </li>
         ))}
       </ol>
     </details>
   );
-}
-
-function bonito(texto: string) {
-  try {
-    return JSON.stringify(JSON.parse(texto), null, 2);
-  } catch {
-    return texto;
-  }
 }
 
 export function Decidir({
@@ -107,30 +120,31 @@ export function Decidir({
   };
   const listo = persona.trim().length >= 2 && !enviando;
   return (
-    <form className="decidir" onSubmit={(e) => e.preventDefault()}>
-      <h2>Tu decisión</h2>
-      <p>El agente solo propone. Nada cambia en la cuenta hasta que alguien firme.</p>
-      <label>
-        Nombre de quien decide
-        <input value={persona} maxLength={80} onChange={(e) => setPersona(e.target.value)} />
-      </label>
-      <label>
-        Motivo (opcional)
-        <textarea
-          rows={2}
-          value={comentario}
-          maxLength={500}
-          onChange={(e) => setComentario(e.target.value)}
-        />
-      </label>
-      <div className="botones">
-        <button type="button" className="b-legitimo" disabled={!listo} onClick={() => enviar("legitimo")}>
-          Marcar legítimo
-        </button>
-        <button type="button" className="b-fraude" disabled={!listo} onClick={() => enviar("fraude")}>
-          Marcar fraude
-        </button>
-      </div>
-    </form>
+    <Caja titulo="Tu decisión">
+      <form className="decidir" onSubmit={(e) => e.preventDefault()}>
+        <p>El agente solo propone. Nada cambia en la cuenta hasta que alguien firme.</p>
+        <label>
+          Nombre de quien decide
+          <input value={persona} maxLength={80} onChange={(e) => setPersona(e.target.value)} />
+        </label>
+        <label>
+          Motivo (opcional)
+          <textarea
+            rows={2}
+            value={comentario}
+            maxLength={500}
+            onChange={(e) => setComentario(e.target.value)}
+          />
+        </label>
+        <div className="botones">
+          <button type="button" className="b-legitimo" disabled={!listo} onClick={() => enviar("legitimo")}>
+            Marcar legítimo
+          </button>
+          <button type="button" className="b-fraude" disabled={!listo} onClick={() => enviar("fraude")}>
+            Marcar fraude
+          </button>
+        </div>
+      </form>
+    </Caja>
   );
 }

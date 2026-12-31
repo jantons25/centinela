@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Caso, Movimiento } from "./api";
+import { Caja } from "./Caja";
 import { dia, fechaHora, nombreEvento, soles } from "./textos";
 
 const ANCHO = 1000;
@@ -43,16 +44,31 @@ export function Linea({ caso, citadas }: { caso: Caso; citadas: ReadonlySet<stri
   const mayor = Math.max(...movimientos.filter(enAltura).map((m) => m.monto_centimos), normal?.hasta ?? 0, 1);
   const y = (centimos: number) => EJE - 6 - (centimos / mayor) * (EJE - 6 - TECHO);
 
-  const mov = caso.movimientos.find((m) => m.id === (activo ?? caso.alerta.movimiento_id));
+  const mov = caso.movimientos.find((m) => m.id === activo);
   const evento = caso.eventos.find((e) => e.id === activo);
   const tramos = dias === 7 ? 7 : 4;
   const marcas = Array.from({ length: tramos + 1 }, (_, i) => inicio + ((fin - inicio) * i) / tramos);
   // La alertada va al final para que nada la tape.
   const enOrden = [...movimientos].sort((a, b) => Number(esAlertado(a)) - Number(esAlertado(b)));
 
+  const rangos = (
+    <div className="rangos" role="group" aria-label="Periodo">
+      {[
+        [1, "1 día"],
+        [7, "7 días"],
+        [30, "30 días"],
+        [60, "60 días"],
+      ].map(([n, texto]) => (
+        <button key={n} aria-pressed={dias === n} onClick={() => setDias(n as number)}>
+          {texto}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <section className="linea" aria-label="Movimientos de la cuenta">
-      <div className="linea-cabeza">
+    <Caja titulo="Movimientos de la cuenta" extra={rangos}>
+      <div className="linea">
         <p className="linea-detalle" aria-live="polite">
           {evento ? (
             <>
@@ -67,21 +83,10 @@ export function Linea({ caso, citadas }: { caso: Caso; citadas: ReadonlySet<stri
               {fechaHora(mov.fecha)}, {mov.sentido === "salida" ? "hacia" : "de"} {mov.contraparte},{" "}
               {mov.ciudad}. <q>{mov.concepto}</q>
             </>
-          ) : null}
+          ) : (
+            "Pasa el cursor por un punto, o tócalo, para ver su detalle."
+          )}
         </p>
-        <div className="rangos" role="group" aria-label="Periodo">
-          {[
-            [1, "1 día"],
-            [7, "7 días"],
-            [30, "30 días"],
-            [60, "60 días"],
-          ].map(([n, texto]) => (
-            <button key={n} aria-pressed={dias === n} onClick={() => setDias(n as number)}>
-              {texto}
-            </button>
-          ))}
-        </div>
-      </div>
       <div className="rollo" ref={alFinal}>
         <svg viewBox={`0 0 ${ANCHO} 306`} onPointerLeave={() => setActivo(null)}>
           {normal && (
@@ -177,6 +182,7 @@ export function Linea({ caso, citadas }: { caso: Caso; citadas: ReadonlySet<stri
         <li className="l-evento">Clave, equipo o llamada</li>
         {citadas.size > 0 && <li className="l-cita">Citado por el agente</li>}
       </ul>
-    </section>
+      </div>
+    </Caja>
   );
 }
