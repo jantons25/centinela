@@ -14,14 +14,12 @@ export function Caja({ titulo, extra, children }: { titulo: string; extra?: Reac
   );
 }
 
-type Dato = [nombre: string, valor: ReactNode, ancho?: boolean];
-
-/** Pares de nombre y valor en columnas. Los de texto largo (`ancho`) ocupan todo el renglón. */
-export function Ficha({ datos }: { datos: Dato[] }) {
+/** Un dato por renglón: el nombre a la izquierda y el valor a la derecha. */
+export function Ficha({ datos }: { datos: [nombre: string, valor: ReactNode][] }) {
   return (
     <dl className="ficha">
-      {datos.map(([nombre, valor, ancho]) => (
-        <div key={nombre} className={ancho ? "ancho" : undefined}>
+      {datos.map(([nombre, valor]) => (
+        <div key={nombre}>
           <dt>{nombre}</dt>
           <dd>{valor}</dd>
         </div>

@@ -197,7 +197,7 @@ function Detalle({ id, alCambiar }: { id: string; alCambiar: (i: Investigacion) 
                 ["Fecha", fechaHora(alertado.fecha)],
                 [alertado.sentido === "salida" ? "Para" : "De", alertado.contraparte],
                 ["Desde", alertado.ciudad],
-                ["Texto que escribió el cliente", <q key="q">{alertado.concepto}</q>, true],
+                ["Texto del cliente", <q key="q">{alertado.concepto}</q>],
               ]}
             />
           )}
@@ -223,11 +223,6 @@ function Detalle({ id, alCambiar }: { id: string; alCambiar: (i: Investigacion) 
               <>
                 <Propuesta i={inv} caso={caso} />
                 <Pasos pasos={inv.pasos} />
-                <p className="pie">
-                  {inv.modelo === "simulado"
-                    ? "Esta demo usa un agente simulado, sin inteligencia artificial: sirve para probar el recorrido, no para medir aciertos."
-                    : `${inv.modelo}: ${inv.uso.llamadas} consultas, US$ ${inv.uso.costo_usd.toFixed(4)}.`}
-                </p>
               </>
             ) : (
               <p className="vacio">Todavía nadie investigó esta alerta. Pulsa «Investigar» para empezar.</p>
@@ -243,7 +238,7 @@ function Detalle({ id, alCambiar }: { id: string; alCambiar: (i: Investigacion) 
               <p className={`veredicto ${inv.decision.decision}`}>
                 {inv.decision.persona} decidió: {DECISION[inv.decision.decision].toLowerCase()}
               </p>
-              {inv.decision.comentario && <Ficha datos={[["Motivo", inv.decision.comentario, true]]} />}
+              {inv.decision.comentario && <Ficha datos={[["Motivo", inv.decision.comentario]]} />}
             </Caja>
           )}
           {reglas && (

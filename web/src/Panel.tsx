@@ -1,16 +1,25 @@
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import type { Caso, Decision, Investigacion, Paso } from "./api";
-import { Caja } from "./Caja";
+import { Caja, Ficha } from "./Caja";
 import { Resultado } from "./Resultado";
 import { DECISION, HERRAMIENTA, fechaHora, nombreEvento, soles } from "./textos";
 
 export function Propuesta({ i, caso }: { i: Investigacion; caso: Caso }) {
   const v = i.veredicto;
+  const modelo =
+    i.modelo === "simulado"
+      ? "Es un agente simulado, sin inteligencia artificial: sirve para probar el recorrido, no para medir aciertos."
+      : `${i.modelo}: ${i.uso.llamadas} consultas, US$ ${i.uso.costo_usd.toFixed(4)}.`;
   if (!v)
     return (
       <>
         <p className="veredicto">El agente no llegó a una propuesta</p>
-        <p>{i.sin_veredicto_porque}. Revisa los movimientos y decide tú.</p>
+        <Ficha
+          datos={[
+            ["Por qué", <p>{i.sin_veredicto_porque}. Revisa los movimientos y decide tú.</p>],
+            ["Modelo", <p className="suave">{modelo}</p>],
+          ]}
+        />
       </>
     );
   return (
@@ -30,38 +39,36 @@ export function Propuesta({ i, caso }: { i: Investigacion; caso: Caso }) {
           </span>
         </p>
       )}
-      <Parte titulo="Por qué">
-        <p>{v.resumen}</p>
-      </Parte>
-      <Parte titulo="Pruebas">
-        <ul className="evidencias">
-          {v.evidencias.map((e) => (
-            <li key={e.id}>
-              <strong>{describir(e.id, caso)}</strong>
-              <span>{e.porque}</span>
-            </li>
-          ))}
-        </ul>
-      </Parte>
-      {v.politicas.length > 0 && (
-        <Parte titulo="Políticas del banco que aplicó">
-          <ul className="politicas">
-            {v.politicas.map((id) => (
-              <li key={id}>{tituloPolitica(id, i.pasos)}</li>
-            ))}
-          </ul>
-        </Parte>
-      )}
+      <Ficha
+        datos={[
+          ["Por qué", <p>{v.resumen}</p>],
+          [
+            "Pruebas",
+            <ul className="evidencias">
+              {v.evidencias.map((e) => (
+                <li key={e.id}>
+                  <strong>{e.porque}</strong>
+                  {describir(e.id, caso)}
+                </li>
+              ))}
+            </ul>,
+          ],
+          [
+            "Políticas",
+            v.politicas.length ? (
+              <ul className="evidencias">
+                {v.politicas.map((id) => (
+                  <li key={id}>{tituloPolitica(id, i.pasos)}</li>
+                ))}
+              </ul>
+            ) : (
+              "Ninguna"
+            ),
+          ],
+          ["Modelo", <p className="suave">{modelo}</p>],
+        ]}
+      />
     </>
-  );
-}
-
-function Parte({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <div className="parte">
-      <h3>{titulo}</h3>
-      {children}
-    </div>
   );
 }
 

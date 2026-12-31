@@ -21,7 +21,6 @@ function Valor({ v }: { v: unknown }) {
         datos={datos.map(([k, x]) => [
           CAMPO[k] ?? REGLA(k),
           k === "tipo" ? nombreEvento(String(x)) : PALABRA.has(k) ? REGLA(String(x)) : <Valor v={x} />,
-          typeof x === "string" && x.length > 40,
         ])}
       />
     );
