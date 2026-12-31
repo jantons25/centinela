@@ -45,6 +45,7 @@ What the tests already prove, with no model involved:
 
 - I wrote the generator, the rules and the policies. The data is cleaner than real life.
 - In some cases the deciding evidence is only in free-text notes, on purpose: rules cannot read them. That favours a language model, so the comparison shows *where* a model helps, not how much it would help a bank.
+- Both halves are built from the same twelve scenarios, with different people, amounts and wording. The rules score exactly 49/60 on each, failing on the same three scenarios. So the held-out half shows the rules were not fitted to specific cases, not that they would handle a new kind of fraud.
 - The rules were tuned on the development half. An early version was also seen on the held-out half once, before the final tuning.
 - 60 cases give wide intervals. A difference of a few points means nothing.
 
